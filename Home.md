@@ -345,12 +345,55 @@ user-auth/
 
     2.  Paste the following code into the file:
 
-    ```
-    // See "Matching Paths" below to learn more
-    export const config = {
-      matcher: '/dashboard',
-    };
-    ```
+  ```
+// Import necessary types and functions from Next.js and custom auth library
+import { NextResponse, type NextRequest } from 'next/server';
+import { verifyJWT } from './lib/auth';
+
+// NOTE: This middleware function protects routes by checking for a valid JWT token.
+// It runs before the request is completed and can redirect unauthenticated users.
+
+// Define the middleware function to handle incoming requests
+export async function middleware(request: NextRequest) {
+
+  // Extract the token from the request cookies
+  // NOTE: The token is stored in an HTTP-only cookie for security
+  const token = request.cookies.get('token')?.value;
+
+  // Get the current path from the request URL
+  // NOTE: This allows us to apply different logic based on the requested route
+  const path = request.nextUrl.pathname;
+
+  // Check if the path starts with '/dashboard' and there's no token
+  // NOTE: This specifically protects the dashboard routes
+  if (path.startsWith('/dashboard') && !token) {
+    
+    // Redirect to the login page if trying to access dashboard without a token
+    // NOTE: This ensures unauthenticated users can't access protected routes
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  try {
+    // If a token exists, verify it using the custom verifyJWT function
+    // NOTE: This checks if the token is valid and not expired
+    if (token) await verifyJWT(token);
+
+    // If verification is successful, allow the request to proceed
+    // NOTE: This lets authenticated users access the requested route
+    return NextResponse.next();
+  } catch  {
+    // If token verification fails, redirect to the login page
+    // NOTE: This handles cases where the token is invalid or expired
+    return NextResponse.redirect(new URL('/login', request.url));
+  }
+}
+
+// Configure which routes the middleware should run on
+// NOTE: This ensures the middleware only runs on dashboard routes, optimizing performance
+export const config = {
+  matcher: ['/dashboard/:path*'], // Apply to all routes starting with '/dashboard'
+}
+  ```
 
 *   🔍 Description: Protects sensitive routes by checking if incoming requests have valid JWT tokens stored in HTTP-only cookies. Redirects unauthenticated users to the login page.
 
@@ -699,9 +742,6 @@ In your `app` folder (`src/app`):
     In the `(protected)` folder:
     *   Create a new folder and name it `dashboard`. This will be used for your dashboard page.
 
-Okay, I've extracted just the frontend code for the Login, Registration, and Dashboard pages, converted it into Markdown format, and added descriptions.
-
-```markdown
 ### 📄 Login Page
 
 *   📄 Location: `src/app/(public)/login/page.tsx`
@@ -717,12 +757,12 @@ import { EnvelopeIcon, LockClosedIcon } from '@heroicons/react/24/outline'; // I
 // NOTE: This is the main component for the login page. You can modify its content and styling to fit your needs.
 export default function Login() {
   const router = useRouter(); // Initialize the Next.js router for page navigation.
-  const [errorMessages, setErrorMessages] = useState([]); // State to store multiple error messages.
+  const [errorMessages, setErrorMessages] = useState<string[]>([]); // State to store multiple error messages.
   const [isLoading, setIsLoading] = useState(false); // State to track loading status during form submission.
 
   // Function to handle form submission
   // NOTE: You can modify this function to add additional form validation or data processing before sending to the server.
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); // Prevent the default browser behavior of reloading the page on form submission.
     setErrorMessages([]); // Clear any previous error messages.
     setIsLoading(true); // Set loading state to true while processing the request.
@@ -767,73 +807,94 @@ export default function Login() {
   // NOTE: The following return statement contains the JSX for the login form.
   // You can modify the layout, styling, and content to match your design preferences.
   return (
-    
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       {/* Outer container for centering content */}
-      
+      <div className="w-full max-w-md space-y-8">
         {/* Header Section */}
         {/* NOTE: Modify the text content here to change the page title and subtitle */}
-        
-          Welcome Back {/* Page title */}
-          Sign in to your account {/* Subtitle */}
-        
+        <div className="text-center">
+          <h1 className="text-3xl font-bold text-gray-900">Welcome Back</h1> {/* Page title */}
+          <p className="mt-2 text-gray-600">Sign in to your account</p> {/* Subtitle */}
+        </div>
 
         {/* Login Form */}
         {/* NOTE: You can add or remove form fields here as needed */}
-        
+        <form onSubmit={handleSubmit} className="space-y-6 bg-white p-8 rounded-xl shadow-sm">
           {/* Email Input Field */}
-          
-            
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700">
               Email
-            
-            
+            </label>
+            <div className="mt-1 relative rounded-md shadow-sm">
               {/* Icon inside the input field */}
-              
-                
-              
-              
-            
-          
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <EnvelopeIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                className="w-full pl-10 pr-3 py-2 border rounded-md focus:ring-blue-500 focus:border-blue-500"
+                placeholder="you@example.com" // Placeholder text for email input field.
+              />
+            </div>
+          </div>
+
           {/* Password Input Field */}
-          
-            
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700">
               Password
-            
-            
+            </label>
+            <div className="mt-1 relative rounded-md shadow-sm">
               {/* Icon inside the input field */}
-              
-                
-              
-              
-            
-          
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <LockClosedIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                required
+                className="w-full pl-10 pr-3 py-2 border rounded-md focus:ring-blue-500 focus:border-blue-500"
+                placeholder="••••••••••••" // Placeholder text for password input field.
+              />
+            </div>
+          </div>
 
           {/* Error Messages Section */}
           {/* NOTE: This section displays error messages. You can modify its styling or placement as needed */}
           {errorMessages.length > 0 && (
-            
+            <ul className="p-3 text-sm text-red-700 bg-red-50 rounded-md list-disc list-inside">
               {errorMessages.map((msg, index) => (
-                {msg} /* Display each error message in a list */
+                <li key={index}>{msg}</li> /* Display each error message in a list */
               ))}
-            
+            </ul>
           )}
 
           {/* Submit Button */}
           {/* NOTE: You can modify the button's styling or text content here */}
-          
+          <button
+            type="submit"
+            disabled={isLoading} /* Disable button while loading to prevent multiple submissions */
+            className={`w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm 
+                        text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-blue-500 
+                        disabled:bg-blue-300 transition-colors`}
+          >
             {isLoading ? 'Signing in...' : 'Sign in'} {/* Show loading indicator or button label */}
-          
-        
+          </button>
+        </form>
 
         {/* Link to Registration Page */}
         {/* NOTE: Update the href if you change the route for the registration page */}
-        
+        <p className="text-center text-sm text-gray-600">
           Don&apos;t have an account?{' '}
-          
+          <a href="/register" className="font-medium text-blue-600 hover:text-blue-500">
             Create account
-          
-        
-      
-    
+          </a>
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -847,13 +908,12 @@ export default function Login() {
 // 7. Consider adding password reset functionality or social login options to enhance user experience.
 ```
 
-```
+
 ### 📄 Registration Page
 
 *   📄 Location: `src/app/(public)/register/page.tsx`
 *   🔍 Description: A frontend page where users can register by providing their email, password, and first name. It validates input before sending it to the registration API route.
 
-```
 
 ```
 'use client'; // Indicates that this component is a client-side rendered React component.
@@ -865,12 +925,12 @@ import { UserIcon, EnvelopeIcon, LockClosedIcon } from '@heroicons/react/24/outl
 // NOTE: This is the main component for the registration page. You can modify its content and styling to fit your needs.
 export default function Register() {
   const router = useRouter(); // Initialize the Next.js router for page navigation.
-  const [errorMessages, setErrorMessages] = useState([]); // State to store multiple error messages.
+  const [errorMessages, setErrorMessages] = useState<string[]>([]); // State to store multiple error messages.
   const [isLoading, setIsLoading] = useState(false); // State to track loading status during form submission.
 
   // Function to handle form submission
   // NOTE: You can modify this function to add additional form validation or data processing before sending to the server.
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); // Prevent the default browser behavior of reloading the page on form submission.
     setErrorMessages([]); // Clear any previous error messages.
     setIsLoading(true); // Set loading state to true while processing the request.
@@ -916,74 +976,115 @@ export default function Register() {
   // NOTE: The following return statement contains the JSX for the registration form.
   // You can modify the layout, styling, and content to match your design preferences.
   return (
-    
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       {/* Outer container for centering content */}
-      
+      <div className="w-full max-w-md space-y-8">
         {/* Header Section */}
         {/* NOTE: Modify the text content here to change the page title and subtitle */}
-        
-          Create Account {/* Page title */}
-          Get started with our service {/* Subtitle */}
-        
+        <div className="text-center">
+          <h1 className="text-3xl font-bold text-gray-900">Create Account</h1> {/* Page title */}
+          <p className="mt-2 text-gray-600">Get started with our service</p> {/* Subtitle */}
+        </div>
 
         {/* Registration Form */}
         {/* NOTE: You can add or remove form fields here as needed */}
-        
+        <form onSubmit={handleSubmit} className="space-y-6 bg-white p-8 rounded-xl shadow-sm">
           {/* First Name Input Field */}
-        
-            
+          <div>
+            <label htmlFor="firstName" className="block text-sm font-medium text-gray-700">
               First Name
-            
+            </label>
+            <div className="mt-1 relative rounded-md shadow-sm">
               {/* Icon inside the input field */}
-       
-          
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <UserIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                id="firstName"
+                name="firstName"
+                type="text"
+                required
+                className="w-full pl-10 pr-3 py-2 border rounded-md focus:ring-blue-500 focus:border-blue-500"
+                placeholder="John" // Placeholder text for first name input field.
+              />
+            </div>
+          </div>
+
           {/* Email Input Field */}
-          
-            
+          <div>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700">
               Email
-            
-            
+            </label>
+            <div className="mt-1 relative rounded-md shadow-sm">
               {/* Icon inside the input field */}
-              
-                
-              
-              
-            
-          
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <EnvelopeIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                required
+                className="w-full pl-10 pr-3 py-2 border rounded-md focus:ring-blue-500 focus:border-blue-500"
+                placeholder="you@example.com" // Placeholder text for email input field.
+              />
+            </div>
+          </div>
 
           {/* Password Input Field */}
-          
-            
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700">
               Password
-            
-            
+            </label>
+            <div className="mt-1 relative rounded-md shadow-sm">
               {/* Icon inside the input field */}
-              
-          
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <LockClosedIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                required
+                className="w-full pl-10 pr-3 py-2 border rounded-md focus:ring-blue-500 focus:border-blue-500"
+                placeholder="•••••••••••••••" // Placeholder text for password input field.
+              />
+            </div>
+          </div>
 
           {/* Error Messages Section */}
           {/* NOTE: This section displays error messages. You can modify its styling or placement as needed */}
           {errorMessages.length > 0 && (
-            
+            <ul className="p-3 text-sm text-red-700 bg-red-50 rounded-md list-disc list-inside">
               {errorMessages.map((msg, index) => (
-                {msg} /* Display each error message in a list */
+                <li key={index}>{msg}</li> /* Display each error message in a list */
               ))}
-            
+            </ul>
           )}
 
           {/* Submit Button */}
           {/* NOTE: You can modify the button's styling or text content here */}
-          
+          <button
+            type="submit"
+            disabled={isLoading} /* Disable button while loading to prevent multiple submissions */
+            className={`w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm 
+                        text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-blue-500 
+                        disabled:bg-blue-300 transition-colors`}
+          >
             {isLoading ? 'Creating account...' : 'Create Account'} {/* Show loading indicator or button label */}
-          
-        
+          </button>
+        </form>
 
         {/* Link to Login Page */}
         {/* NOTE: Update the href if you change the route for the login page */}
-        
+        <p className="text-center text-sm text-gray-600">
           Already have an account?{' '}
-          
+          <a href="/login" className="font-medium text-blue-600 hover:text-blue-500">
             Sign in
+          </a>
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -994,15 +1095,15 @@ export default function Register() {
 // 4. The loading state is managed to provide user feedback during form submission.
 // 5. You can add additional form fields or modify existing ones based on your registration requirements.
 // 6. Remember to update any API endpoints or routes if you change your backend structure.
-```
 
 ```
+
+
 ### 📄 Dashboard Page
 
 *   📄 Location: `src/app/(protected)/dashboard/page.tsx`
 *   🔍 Description: A protected page that displays personalized user data after successful authentication. Access is restricted to authenticated users only via middleware.
 
-```
 
 ```
 import { cookies } from 'next/headers'; // Importing cookies to manage session tokens.
@@ -1026,161 +1127,163 @@ export default async function Dashboard() {
   if (!token) redirect('/login'); // If no token is found, redirect the user to the login page.
 
   try {
-    // Verify JWT → Fetch User Data → Display Content
-    // Verify the JWT token and extract its payload.
-    const { payload } = await verifyJWT(token); // OWASP V2.1
+    const { payload } = await verifyJWT(token); // Verify the JWT token and extract its payload.
     await connectDB(); // Establish a connection to MongoDB.
 
     // Fetch user details by ID from the database.
     // NOTE: Modify this query to include any additional user data you need for your dashboard.
-    const user = await User.findById(payload.userId) // AES-256 encrypted emails
+    const user = await User.findById(payload.userId)
       .select('firstName email createdAt')
-      .lean();
+      .lean<IUser>();
 
     if (!user) redirect('/login'); // If no user is found, redirect back to the login page.
 
     // NOTE: The following JSX can be completely replaced with your own dashboard layout and components.
     return (
-      
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
 
         {/* Main Content */}
-        
-          
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="max-w-3xl mx-auto">
 
             {/* Welcome Header */}
             {/* NOTE: Customize this section with your own welcome message and instructions */}
-            
-              
+            <div className="text-center mb-12">
+              <h1 className="text-4xl font-bold text-gray-900 mb-4">
                 Welcome to Your Dashboard, {user.firstName}! 👋
-              
-              
+              </h1>
+              <p className="text-lg text-gray-600 mb-6">
                 This protected page serves as a foundation for any application. 
                 Customize it to build anything from banking apps to SaaS platforms.
-              
+              </p>
 
               {/* Action Buttons */}
               {/* NOTE: These buttons link to step-by-step guides for more adding data and UI customization. 
                Replace these buttons with links to your own documentation or remove them entirely if not needed for your application.*/}
-              
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
 
                 {/* Button examples - modify or remove as needed */}
-                
+                <a href="./add-data" target="_blank" className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 transition-colors">
                   Learn How to Add User Data
-                  
-                
-                
+                  <ArrowTopRightOnSquareIcon className="ml-2 h-5 w-5" />
+                </a>
+                <a href="./customize-ui" target="_blank" className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-green-600 hover:bg-green-700 transition-colors">
                   Learn How to Customize UI
-                  
-                
-              
-            
+                  <ArrowTopRightOnSquareIcon className="ml-2 h-5 w-5" />
+                </a>
+              </div>
+            </div>
 
             {/* Dashboard Cards */}
             {/* NOTE: These cards are examples. Replace them with your own dashboard widgets or components */}
-            
+            <div className="grid gap-6 md:grid-cols-2">
 
               {/* Example cards - modify or remove as needed */}
-              
-                
-                  
-                  Banking App Ready
-                
-                
+              <div className="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow">
+                <div className="flex items-center mb-4">
+                  <BanknotesIcon className="h-8 w-8 text-blue-600 mr-3" />
+                  <h3 className="text-xl font-semibold">Banking App Ready</h3>
+                </div>
+                <p className="text-gray-600">
                   Start building financial features using our secure foundation.
                   Add transaction lists, account balances, and payment workflows.
-                
-              
-              
-                
-                  
-                  Easy Customization
-                
-                
+                </p>
+              </div>
+              <div className="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow">
+                <div className="flex items-center mb-4">
+                  <CommandLineIcon className="h-8 w-8 text-green-600 mr-3" />
+                  <h3 className="text-xl font-semibold">Easy Customization</h3>
+                </div>
+                <p className="text-gray-600">
                   Modify colors, layouts, and features through our intuitive
                   customization system. No complex configurations needed.
-                
-              
-            
+                </p>
+              </div>
+            </div>
 
             {/* Personalization Example Note */}
             {/* NOTE: This section demonstrates how to display user-specific data. Modify or remove as needed */}
-            
-              
-                * Note: We&apos;re already displaying user first name ({user.firstName}),
-                and we could include user email ({user.email}),
+           <div className="mt-6 mb-3 p-4 bg-blue-50 rounded-lg">
+           <p className="text-sm text-blue-800">
+                * Note: We&apos;re already displaying user first name ({user.firstName}), 
+                and we could include user email ({user.email}), 
                 and account creation date ({new Date(user.createdAt).toLocaleDateString('en-US', {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric'
                 })}) - this demonstrates how to personalize dashboards for your own users!
-              
-            
+              </p>
+            </div>
 
             {/* Custom Content Section */}
             {/* NOTE: Replace this section with your own application-specific components */}
-            
-              Your Application Space
-              
-                
-                  
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <h2 className="text-2xl font-bold mb-6">Your Application Space</h2>
+              <div className="space-y-4">
+                <div className="p-4 bg-gray-50 rounded-lg">
+                  <p className="text-gray-500 text-sm">
                     Replace this section with your application-specific components.
                     Add charts, tables, or any interactive elements needed.
-                  
-                
-                
-                  
-                    Sample Widget 1
-                  
-                  
-                    Sample Widget 2
-                  
-                
-              
-            
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-blue-50 rounded-lg text-center">
+                    <p className="text-sm text-blue-600">Sample Widget 1</p>
+                  </div>
+                  <div className="p-4 bg-green-50 rounded-lg text-center">
+                    <p className="text-sm text-green-600">Sample Widget 2</p>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Logout Note */}
             {/* NOTE: This note explains the logout functionality. You can remove or modify it */}
-            
-              
-                * Note: Below is a logout button with built-in functionality to securely log out users.
+            <div className="mt-6 mb-3 p-4 bg-blue-50 rounded-lg">
+            <p className="text-sm text-blue-800">
+                * Note: Below is a logout button with built-in functionality to securely log out users. 
                 You can place this button anywhere in your application,
-                such as at the bottom of the dashboard or within a navbar for easy access.
+                such as at the bottom of the dashboard or within a navbar for easy access. 
                 Additionally, you can customize its style to match your app&apos;s design and branding.
-              
-            
+              </p>
+            </div>
 
             {/* Logout Button */}
             {/* NOTE: This logout button can be placed anywhere in your dashboard */}
-            
-              
-                
+            <div className="mt-6 text-center">
+              <form action="/api/auth/logout" method="POST">
+                <button
+                  type="submit"
+                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 transition-colors"
+                >
                   Logout
-                
-              
-            
-          
+                </button>
+              </form>
+            </div>
+          </div>
 
           {/* Footer Section */}
           {/* NOTE: Customize this footer with your own content or remove it if not needed */}
-          
-            
-              Built with ❤️ using Next.js and Tailwind CSS.
-               View on GitHub.
-            
-          
-        
-      
+          <footer className="mt-12 text-center text-sm text-gray-500">
+            <p>
+              Built with ❤️ using Next.js and Tailwind CSS. 
+              <a href="https://github.com/jengerred/Reusable-NEXT-User-Auth" target="_blank"
+                 rel="noopener noreferrer" 
+                 className="text-blue-600 hover:underline"> View on GitHub</a>.
+            </p>
+          </footer>
+        </main>
+      </div>
     );
+
   } catch (error) {
     console.error('Dashboard auth error:', error); // Log any errors that occur during authentication or data fetching.
     redirect('/login'); // Redirect users back to login if an error occurs.
   }
 }
-```
-```markdown
-# Dashboard Page
 
-🔍 **Description**: A protected page that displays personalized user data after successful authentication. Access is restricted to authenticated users only via middleware.
+```
+
 
 ## 🗂️ Final Project Structure
 
@@ -1313,5 +1416,5 @@ To further enhance security, consider implementing:
 
 - **Zero Trust Architecture:** Continuously validate user identities and device integrity before granting access to resources.
 
-🎉 Congratulations! You've built a reusable, secure authentication system that adheres to modern best practices!
+# 🎉 Congratulations! You've built a reusable, secure authentication system that adheres to modern best practices!
 ```
